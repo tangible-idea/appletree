@@ -29,6 +29,7 @@ final class CleanupStore: ObservableObject {
     @Published private(set) var configured: Bool
     @Published private(set) var phase: Phase = .idle
     let log: CleanupLog
+    let leftovers = LeftoverStore()
     var progress: Double { log.summary.progress }
     var logEntries: [CleanupLogEntry] { log.entries }
     var findings: [MolePreview.Finding] { log.findings }

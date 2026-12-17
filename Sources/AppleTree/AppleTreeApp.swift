@@ -61,8 +61,8 @@ struct AppleTreeApp: App {
             CommandMenu(L10n.text("menu.navigate")) {
                 Button(L10n.text("action.parent")) { store.goBack() }.keyboardShortcut("[", modifiers: .command)
                     .disabled(store.navigation.isEmpty)
-                Button(L10n.text("action.reveal")) { if let node = store.selected { store.reveal(node) } }
-                    .keyboardShortcut("f", modifiers: [.command, .shift]).disabled(store.selected == nil || store.isDemo)
+                Button(L10n.text("action.reveal")) { store.reveal(store.selection) }
+                    .keyboardShortcut("f", modifiers: [.command, .shift]).disabled(store.selection.isEmpty || store.isDemo)
             }
         }
 

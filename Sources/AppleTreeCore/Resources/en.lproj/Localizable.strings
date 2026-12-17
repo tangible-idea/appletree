@@ -89,6 +89,7 @@
 "error.scan" = "Couldn’t scan this folder.\n%@\n\nChoose a folder you have permission to access.";
 "error.trash" = "Couldn’t move this item to the Trash.\n%@";
 "trash.title" = "Move “%@” to the Trash?";
+"trash.titleMultiple" = "Move %@ to the Trash?";
 "heading.folder" = "Explore files and folders in %@, largest first.";
 "metric.share" = "%@ · %@%% of total";
 "scan.progress" = "%@ · %@ · %@";
@@ -97,6 +98,7 @@
 "sidebar.scan" = "Scan %@";
 "sidebar.total" = "%@ total";
 "selection.modified" = " · Modified %@";
+"selection.multiple" = "%@ selected";
 "map.accessibility" = "%@, %@, %@ percent";
 "demo.root" = "My Mac";
 "count.files.one" = "%@ file";
@@ -255,3 +257,36 @@
 "cleanup.result.planned" = "Verified cleanup size (logical)";
 "cleanup.log.progress" = "%@ removed / %@ verified";
 "cleanup.log.partial" = "Verified before scanning stopped";
+
+// Deleted app leftovers
+"leftovers.title" = "Leftovers from deleted apps";
+"leftovers.detail" = "Finds data in your Library (Application Support, Caches, Preferences, Containers and more) whose app is no longer on this Mac. Nothing is removed until you choose it.";
+"leftovers.search" = "Find leftovers";
+"leftovers.searchAgain" = "Search again";
+"leftovers.detail.apps" = "Checking installed apps";
+"leftovers.total" = "%@ apps · %@";
+"leftovers.empty" = "No leftovers from deleted apps were found.";
+"leftovers.selectAll" = "Select all";
+"leftovers.selectNone" = "Select none";
+"leftovers.trash" = "Move %@ to Trash · %@";
+"leftovers.note" = "Items move to the Trash so you can restore them. Data from developers with another app still installed, Apple data and running helpers are not listed. Check settings or saved data you may want before removing.";
+"leftovers.confirm.title" = "Move the selected app data to the Trash?";
+"leftovers.confirm.message" = "Settings, saved data and caches of these apps go to the Trash. If you reinstall an app, it starts fresh unless you restore them from the Trash.";
+"leftovers.partial" = "Part of this folder could not be read, so it may be larger. Full Disk Access shows the full size.";
+"leftovers.reveal" = "Show in Finder";
+"leftovers.modified" = "last changed %@";
+"leftovers.trashed" = "Moved %@ to the Trash.";
+"leftovers.trashedPartly" = "Moved %@ to the Trash. %@ items were kept because they changed, belong to an installed app or could not be moved.";
+"leftovers.cancelled" = "Search cancelled.";
+"leftovers.error.changed" = "This item changed since the search.";
+"leftovers.location.Application Support" = "Application Support";
+"leftovers.location.Caches" = "Caches";
+"leftovers.location.Preferences" = "Preferences";
+"leftovers.location.Containers" = "Containers";
+"leftovers.location.Group Containers" = "Group Containers";
+"leftovers.location.Saved Application State" = "Saved state";
+"leftovers.location.HTTPStorages" = "HTTP storage";
+"leftovers.location.WebKit" = "WebKit data";
+"leftovers.location.Logs" = "Logs";
+"leftovers.location.Cookies" = "Cookies";
+"leftovers.location.Application Scripts" = "Application Scripts";

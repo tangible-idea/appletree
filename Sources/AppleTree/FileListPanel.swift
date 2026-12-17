@@ -80,7 +80,8 @@ struct FileListPanel: View {
                 Text(L10n.format("list.limit", AppStore.rowLimit.formatted()))
                     .font(.system(size: 10)).foregroundStyle(Theme.secondary).padding(13)
             }
-            if let selected = store.selected { SelectionBar(node: selected) }
+            if store.selection.count > 1 { MultiSelectionBar(nodes: store.selection) }
+            else if let selected = store.selected { SelectionBar(node: selected) }
         }
         .background(.white, in: RoundedRectangle(cornerRadius: 12))
         .clipShape(RoundedRectangle(cornerRadius: 12))
@@ -318,13 +319,16 @@ private struct FileRow: View {
             }.frame(width: 51)
         }
         .padding(.horizontal, 21).padding(.vertical, 9)
-        .background(store.selected?.id == node.id ? Theme.accent.opacity(0.07) : (hovering ? Theme.background : .white))
+        .background(store.selectedIDs.contains(node.id) ? Theme.accent.opacity(0.07) : (hovering ? Theme.background : .white))
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { store.open(node) }
-        .onTapGesture { store.selected = node }
+        .onTapGesture {
+            let flags = NSEvent.modifierFlags
+            store.select(node, extending: flags.contains(.shift), toggling: flags.contains(.command))
+        }
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.12), value: hovering)
-        .animation(.easeOut(duration: 0.15), value: store.selected?.id)
+        .animation(.easeOut(duration: 0.15), value: store.selectedIDs)
         .contextMenu { NodeMenu(node: node) }
         .accessibilityElement(children: .contain)
         .accessibilityAction(named: L10n.text("action.open")) { store.open(node) }
@@ -345,7 +349,27 @@ private struct SelectionBar: View {
             Spacer()
             Button(node.isDirectory ? L10n.text("action.browse") : L10n.text("action.openFile")) { store.open(node) }
                 .buttonStyle(QuietButtonStyle()).font(.system(size: 10)).disabled(!node.isDirectory && store.isDemo)
-            IconButton(symbol: "trash", help: L10n.text("action.trash"), disabled: store.isDemo || store.isScanning) { store.trashCandidate = node }
+            IconButton(symbol: "trash", help: L10n.text("action.trash"), disabled: store.isDemo || store.isScanning) { store.trashCandidates = [node] }
+            IconButton(symbol: "xmark", help: L10n.text("action.clearSelection")) { store.selected = nil }
+        }.padding(13).background(Theme.background)
+    }
+}
+
+/// Shown instead of the single-item bar when Shift or Command added more rows.
+private struct MultiSelectionBar: View {
+    @EnvironmentObject private var store: AppStore
+    let nodes: [FileNode]
+    var body: some View {
+        let size = AppStore.topmost(nodes).reduce(Int64(0)) { $0 + $1.size }
+        HStack(spacing: 10) {
+            Image(systemName: "square.stack.3d.up").foregroundStyle(Theme.accent)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(L10n.format("selection.multiple", L10n.count(.items, nodes.count))).font(.system(size: 10, weight: .medium))
+                Text(SizeText.format(size)).font(.system(size: 9)).foregroundStyle(Theme.secondary)
+            }
+            Spacer()
+            IconButton(symbol: "arrow.up.forward.square", help: L10n.text("action.reveal"), disabled: store.isDemo) { store.reveal(nodes) }
+            IconButton(symbol: "trash", help: L10n.text("action.trash"), disabled: store.isDemo || store.isScanning) { store.trashCandidates = nodes }
             IconButton(symbol: "xmark", help: L10n.text("action.clearSelection")) { store.selected = nil }
         }.padding(13).background(Theme.background)
     }

@@ -29,7 +29,20 @@ final class AppStore: ObservableObject {
     let cleanup = CleanupStore()
     @Published var root = DemoData.make()
     @Published var navigation: [FileNode] = []
-    @Published var selected: FileNode?
+    /// The row clicked last. Setting it directly selects only that row.
+    @Published var selected: FileNode? {
+        didSet {
+            guard !isSettingSelection else { return }
+            selection = selected.map { [$0] } ?? []
+            selectedIDs = Set(selection.map(\.id))
+            selectionAnchor = selected
+        }
+    }
+    /// Every selected row in the order it was added (Shift selects a range, Command toggles a row).
+    @Published private(set) var selection: [FileNode] = []
+    @Published private(set) var selectedIDs: Set<String> = []
+    private var selectionAnchor: FileNode?
+    private var isSettingSelection = false
     @Published var isDemo = true
     @Published var isScanning = false
     @Published var progress: ScanProgress?
@@ -58,7 +71,7 @@ final class AppStore: ObservableObject {
     @Published var mapStyle: MapStyle = .sunburst
     @Published var showMap = true
     @Published var errorMessage: String?
-    @Published var trashCandidate: FileNode?
+    @Published var trashCandidates: [FileNode] = []
     @Published var notice: String?
     @Published var diskTotal: Int64 = 0
     @Published var diskFree: Int64 = 0
@@ -103,6 +116,49 @@ final class AppStore: ObservableObject {
         }
         add(current.children, depth: 0, limit: Self.rowLimit, parent: current)
         return rows
+    }
+
+    /// Click in the list: Shift extends from the anchor through visible rows, Command adds or removes one row.
+    func select(_ node: FileNode, extending: Bool = false, toggling: Bool = false) {
+        if extending, let anchor = selectionAnchor {
+            let nodes = outlineRows.filter { $0.hiddenCount == 0 }.map(\.node)
+            if let from = nodes.firstIndex(where: { $0.id == anchor.id }),
+               let to = nodes.firstIndex(where: { $0.id == node.id }) {
+                setSelection(Array(nodes[min(from, to)...max(from, to)]), focus: node)
+                return
+            }
+        }
+        if toggling || extending, !selection.isEmpty {
+            var nodes = selection
+            if let index = nodes.firstIndex(where: { $0.id == node.id }) { nodes.remove(at: index) } else { nodes.append(node) }
+            selectionAnchor = node
+            setSelection(nodes, focus: nodes.last)
+            return
+        }
+        selected = node
+    }
+
+    private func setSelection(_ nodes: [FileNode], focus: FileNode?) {
+        isSettingSelection = true
+        selected = focus
+        isSettingSelection = false
+        selection = nodes
+        selectedIDs = Set(nodes.map(\.id))
+    }
+
+    /// What a per-row action should act on: the whole selection when the row is part of a multi-selection.
+    func targets(for node: FileNode) -> [FileNode] {
+        selection.count > 1 && selectedIDs.contains(node.id) ? selection : [node]
+    }
+
+    /// Drops items that sit inside another item of the list, so a folder and its contents count once.
+    static func topmost(_ nodes: [FileNode]) -> [FileNode] {
+        var seen: Set<String> = []
+        let unique = nodes.filter { seen.insert($0.id).inserted }
+        let paths = unique.map { $0.url.standardizedFileURL.path }
+        return unique.enumerated().filter { index, _ in
+            !paths.enumerated().contains { other, path in other != index && paths[index].hasPrefix(path.hasSuffix("/") ? path : path + "/") }
+        }.map(\.element)
     }
 
     func toggleExpanded(_ node: FileNode) {
@@ -282,7 +338,7 @@ final class AppStore: ObservableObject {
         showFDAPrompt = false
         cleanup.showSheet = false
         errorMessage = nil
-        trashCandidate = nil
+        trashCandidates = []
     }
 
     func confirmFDAScan() {
@@ -470,8 +526,12 @@ final class AppStore: ObservableObject {
     }
 
     func reveal(_ node: FileNode) {
-        guard !isDemo else { return }
-        NSWorkspace.shared.activateFileViewerSelecting([node.url])
+        reveal(targets(for: node))
+    }
+
+    func reveal(_ nodes: [FileNode]) {
+        guard !isDemo, !nodes.isEmpty else { return }
+        NSWorkspace.shared.activateFileViewerSelecting(nodes.map(\.url))
     }
 
     func open(_ node: FileNode) {
@@ -487,15 +547,21 @@ final class AppStore: ObservableObject {
     }
 
     func moveToTrash() {
-        guard !cleanup.isBusy else { trashCandidate = nil; return }
-        guard let node = trashCandidate, !isDemo else { trashCandidate = nil; return }
-        trashCandidate = nil
-        do {
-            try FileManager.default.trashItem(at: node.url, resultingItemURL: nil)
-            scan(root.url, force: true)
-        } catch {
-            errorMessage = L10n.format("error.trash", error.localizedDescription)
+        let nodes = Self.topmost(trashCandidates)
+        trashCandidates = []
+        guard !cleanup.isBusy, !isDemo, !nodes.isEmpty else { return }
+        var moved = 0
+        var failures: [String] = []
+        for node in nodes {
+            do {
+                try FileManager.default.trashItem(at: node.url, resultingItemURL: nil)
+                moved += 1
+            } catch {
+                failures.append(nodes.count > 1 ? "\(node.name): \(error.localizedDescription)" : error.localizedDescription)
+            }
         }
+        if moved > 0 { scan(root.url, force: true) }
+        if !failures.isEmpty { errorMessage = L10n.format("error.trash", failures.joined(separator: "\n")) }
     }
 
     private func updateDisk(_ url: URL) {

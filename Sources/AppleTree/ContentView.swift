@@ -34,16 +34,22 @@ struct ContentView: View {
         .alert(L10n.text("error.title"), isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
             Button(L10n.text("action.ok"), role: .cancel) { store.errorMessage = nil }
         } message: { Text(store.errorMessage ?? "") }
-        .confirmationDialog(L10n.format("trash.title", store.trashCandidate?.name ?? ""),
-                            isPresented: Binding(get: { store.trashCandidate != nil }, set: { if !$0 { store.trashCandidate = nil } }),
+        .confirmationDialog(trashTitle,
+                            isPresented: Binding(get: { !store.trashCandidates.isEmpty }, set: { if !$0 { store.trashCandidates = [] } }),
                             titleVisibility: .visible) {
             Button(L10n.text("action.trash"), role: .destructive) { store.moveToTrash() }
-            Button(L10n.text("action.cancel"), role: .cancel) { store.trashCandidate = nil }
+            Button(L10n.text("action.cancel"), role: .cancel) { store.trashCandidates = [] }
         } message: { Text(L10n.text("trash.message")) }
         .sheet(isPresented: $store.showFDAPrompt) {
             FDAPromptView()
         }
         .sheet(isPresented: $cleanup.showSheet) { CleanupSheet() }
+    }
+
+    private var trashTitle: String {
+        let nodes = AppStore.topmost(store.trashCandidates)
+        return nodes.count > 1 ? L10n.format("trash.titleMultiple", L10n.count(.items, nodes.count))
+            : L10n.format("trash.title", nodes.first?.name ?? "")
     }
 
     private var toolbar: some View {

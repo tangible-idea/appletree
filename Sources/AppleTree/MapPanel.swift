@@ -221,7 +221,7 @@ struct NodeMenu: View {
         Button(L10n.text("action.reveal")) { store.reveal(node) }.disabled(store.isDemo)
         Button(L10n.text("action.copyPath")) { store.copyPath(node) }.disabled(store.isDemo)
         Divider()
-        Button(L10n.text("action.trashMenu"), role: .destructive) { store.trashCandidate = node }
+        Button(L10n.text("action.trashMenu"), role: .destructive) { store.trashCandidates = store.targets(for: node) }
             .disabled(store.isDemo || store.isScanning)
     }
 }

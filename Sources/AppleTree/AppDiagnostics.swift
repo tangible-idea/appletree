@@ -44,6 +44,11 @@ enum AppDiagnostics {
                     window.makeKeyAndOrderFront(nil)
                     cleanupWindow = window
                     try await Task.sleep(for: .milliseconds(700))
+                } else if args.contains("--leftovers-snapshot") {
+                    store.cleanup.leftovers.search()
+                    while store.cleanup.leftovers.isSearching { try await Task.sleep(for: .milliseconds(200)) }
+                    store.cleanup.showSheet = true
+                    try await Task.sleep(for: .milliseconds(900))
                 } else if args.contains("--cleanup-snapshot") {
                     store.cleanup.showSheet = true
                     try await Task.sleep(for: .milliseconds(700))

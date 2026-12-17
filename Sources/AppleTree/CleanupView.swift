@@ -59,6 +59,7 @@ struct CleanupSheet: View {
     @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var cleanup: CleanupStore
     @State private var optionsExpanded = false
+    @State private var leftoversExpanded = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -98,6 +99,9 @@ struct CleanupSheet: View {
                     if let error = cleanup.errorMessage {
                         Label(error, systemImage: "info.circle").font(.system(size: 12)).foregroundStyle(Theme.accent)
                     }
+                    DisclosureGroup(L10n.text("leftovers.title"), isExpanded: $leftoversExpanded) {
+                        LeftoverSection(leftovers: cleanup.leftovers).padding(.top, 12)
+                    }.font(.system(size: 13, weight: .semibold))
                     if let result = cleanup.selectedHistory ?? cleanup.result {
                         if !cleanup.isBusy && cleanup.logEntries.isEmpty {
                             Text(L10n.text("cleanup.last")).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.secondary)
@@ -147,8 +151,11 @@ struct CleanupSheet: View {
         .frame(width: 680, height: 680)
         .foregroundStyle(Theme.ink).background(Theme.background)
         .preferredColorScheme(.light)
-        .onAppear { optionsExpanded = !cleanup.configured && cleanup.selectedHistory == nil }
-        .interactiveDismissDisabled(cleanup.isBusy)
+        .onAppear {
+            optionsExpanded = !cleanup.configured && cleanup.selectedHistory == nil
+            leftoversExpanded = cleanup.leftovers.searched && !cleanup.leftovers.groups.isEmpty
+        }
+        .interactiveDismissDisabled(cleanup.isBusy || cleanup.leftovers.isTrashing)
     }
 }
 
