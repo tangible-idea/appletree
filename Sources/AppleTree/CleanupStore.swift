@@ -95,6 +95,23 @@ final class CleanupStore: ObservableObject {
         }
     }
 
+    func addProjectFolder() {
+        let panel = NSOpenPanel()
+        panel.title = L10n.text("cleanup.projects.add")
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = true
+        panel.directoryURL = FileManager.default.homeDirectoryForCurrentUser
+        panel.begin { [weak self] response in
+            guard response == .OK else { return }
+            Task { @MainActor in
+                guard let self else { return }
+                let added = panel.urls.map { $0.standardizedFileURL.resolvingSymlinksInPath().path }
+                self.settings.projectRoots = Array(Set(self.settings.projectRoots + added)).sorted()
+            }
+        }
+    }
+
     func start(afterCleanup: @escaping @MainActor () async -> Void) {
         guard !isBusy, let moleURL, !settings.categories.isEmpty else { return }
         configured = true

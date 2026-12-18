@@ -19,6 +19,32 @@ struct CleanupOptions: View {
             VStack(spacing: 10) {
                 retentionPicker("cleanup.age.caches", selection: $cleanup.settings.cacheAgeDays, days: [7, 14, 30])
                 retentionPicker("cleanup.age.logs", selection: $cleanup.settings.logAgeDays, days: [30, 60, 90])
+                if cleanup.settings.categories.contains(.projectBuilds) {
+                    retentionPicker("cleanup.age.projects", selection: $cleanup.settings.projectAgeDays, days: [7, 30, 90])
+                }
+            }
+            if cleanup.settings.categories.contains(.projectBuilds) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text(L10n.text("cleanup.projects.title")).font(.system(size: 12, weight: .semibold))
+                        Spacer()
+                        Button(L10n.text("cleanup.projects.add")) { cleanup.addProjectFolder() }.font(.system(size: 11))
+                    }
+                    if cleanup.settings.projectRoots.isEmpty {
+                        Text(L10n.text("cleanup.projects.empty")).font(.system(size: 11)).foregroundStyle(Theme.accent)
+                    }
+                    ForEach(cleanup.settings.projectRoots, id: \.self) { path in
+                        HStack {
+                            Image(systemName: "folder").foregroundStyle(Theme.secondary)
+                            Text(path).font(.system(size: 11)).lineLimit(1).truncationMode(.middle).help(path)
+                            Spacer()
+                            Button { cleanup.settings.projectRoots.removeAll { $0 == path } } label: {
+                                Image(systemName: "minus.circle")
+                            }.buttonStyle(.plain).help(L10n.text("cleanup.projects.remove"))
+                        }
+                    }
+                    Text(L10n.text("cleanup.projects.note")).font(.system(size: 11)).foregroundStyle(.secondary)
+                }
             }
             Text(L10n.text("cleanup.scope.note")).font(.system(size: 11)).foregroundStyle(.secondary)
             Divider()

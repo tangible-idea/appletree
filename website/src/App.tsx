@@ -134,7 +134,7 @@ export default function App() {
                       <tr key={what}>
                         <td>
                           {what}
-                          {index === 2 && <span className="optional"> {t.cleanup.table.optional}</span>}
+                          {index >= 2 && <span className="optional"> {t.cleanup.table.optional}</span>}
                         </td>
                         <td className="path">{where}</td>
                         <td className="num">{rule}</td>

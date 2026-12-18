@@ -2,7 +2,7 @@ import Foundation
 import Darwin
 
 public enum CleanupCategory: String, CaseIterable, Codable, Sendable, Identifiable {
-    case appCaches, toolCaches, oldLogs
+    case appCaches, toolCaches, oldLogs, projectBuilds
     public var id: String { rawValue }
     public var title: String { L10n.text("cleanup.category.\(rawValue)") }
     public var detail: String { L10n.text("cleanup.category.\(rawValue).detail") }
@@ -13,7 +13,27 @@ public struct CleanupSettings: Codable, Equatable, Sendable {
     public var protectedPaths: [String] = []
     public var cacheAgeDays = 7
     public var logAgeDays = 30
+    /// Folders searched for projects whose build outputs may be removed.
+    public var projectRoots: [String] = SmartCleanup.defaultProjectRoots()
+    /// Projects changed more recently than this keep their build outputs.
+    public var projectAgeDays = 30
     public init() {}
+
+    private enum CodingKeys: String, CodingKey {
+        case categories, protectedPaths, cacheAgeDays, logAgeDays, projectRoots, projectAgeDays
+    }
+
+    // Settings saved by earlier versions lack the newer keys; keep what they have.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let defaults = CleanupSettings()
+        categories = try container.decodeIfPresent(Set<CleanupCategory>.self, forKey: .categories) ?? defaults.categories
+        protectedPaths = try container.decodeIfPresent([String].self, forKey: .protectedPaths) ?? defaults.protectedPaths
+        cacheAgeDays = try container.decodeIfPresent(Int.self, forKey: .cacheAgeDays) ?? defaults.cacheAgeDays
+        logAgeDays = try container.decodeIfPresent(Int.self, forKey: .logAgeDays) ?? defaults.logAgeDays
+        projectRoots = try container.decodeIfPresent([String].self, forKey: .projectRoots) ?? defaults.projectRoots
+        projectAgeDays = try container.decodeIfPresent(Int.self, forKey: .projectAgeDays) ?? defaults.projectAgeDays
+    }
 }
 
 public enum CleanupSkip: String, Codable, Sendable, CaseIterable {
@@ -43,6 +63,8 @@ public struct CleanupFile: Sendable {
     let inode: ino_t
     let modified: timespec
     let changed: timespec
+    /// A whole build-output folder, removed as one item.
+    public internal(set) var isDirectory = false
 }
 
 public enum CleanupEvent: Sendable {
@@ -184,6 +206,14 @@ public struct SmartCleanup: Sendable {
             if reachedLimit { break }
             try visit(path)
         }
+        if settings.categories.contains(.projectBuilds) {
+            for file in try projectOutputs(settings: settings, activity: activity, moleProtection: moleProtection, now: now,
+                                           skipped: &skipped, progress: progress) {
+                measured[.projectBuilds, default: 0] += file.size
+                files.append(file)
+                found(file)
+            }
+        }
         return CleanupPlan(files: files.sorted { $0.size > $1.size }, measured: measured, skipped: skipped,
                            createdAt: now, settings: settings, moleProtection: moleProtection)
     }
@@ -213,6 +243,14 @@ public struct SmartCleanup: Sendable {
                 event(.finished(file, skipped: reason))
                 completed += 1
                 progress(completed, plan.files.count)
+            }
+            if file.isDirectory {
+                reason = removeProjectOutput(file, plan: plan, activity: activity, additionalProtection: additionalProtection)
+                if let reason { skipped[reason, default: 0] += 1 } else {
+                    removed[file.category, default: 0] += file.size
+                    removedFiles += 1
+                }
+                continue
             }
             guard category(for: file.url) == file.category, plan.settings.categories.contains(file.category),
                   !isProtected(file.url, settings: plan.settings, patterns: plan.moleProtection + additionalProtection) else {
@@ -259,6 +297,11 @@ public struct SmartCleanup: Sendable {
                                    "indexeddb", "service worker", "databases", "huggingface", "transformers",
                                    "torch", "ollama", "mlx", "com.apple.e5rt.e5bundlecache"].contains($0) }) { return true }
         if [.certificate, .database, .model, .virtualMachine].contains(FileKind.classify(url)) { return true }
+        return isUserProtected(url, settings: settings, patterns: patterns)
+    }
+
+    /// Folders the user protected and the discovery tool's protected paths, including every ancestor.
+    func isUserProtected(_ url: URL, settings: CleanupSettings, patterns: [String]) -> Bool {
         if settings.protectedPaths.contains(where: {
             let path = canonical(URL(fileURLWithPath: $0)).path
             return url.path == path || url.path.hasPrefix(path + "/")
@@ -275,7 +318,7 @@ public struct SmartCleanup: Sendable {
         return false
     }
 
-    private func isBusy(_ url: URL, activity: CleanupActivity) -> Bool {
+    func isBusy(_ url: URL, activity: CleanupActivity) -> Bool {
         let path = url.path
         if activity.openPaths.contains(path) || activity.openPaths.contains(where: { $0.hasPrefix(path + "/") }) { return true }
         let normalized = String(path.dropFirst(home.path.count)).lowercased().filter { $0.isLetter || $0.isNumber || $0 == "." }
@@ -297,7 +340,7 @@ public struct SmartCleanup: Sendable {
         })
     }
 
-    private func metadata(_ url: URL) -> stat? {
+    func metadata(_ url: URL) -> stat? {
         guard let parent = openParent(url) else { return nil }
         defer { close(parent) }
         var value = stat()
@@ -305,7 +348,7 @@ public struct SmartCleanup: Sendable {
         return value
     }
 
-    private func openParent(_ url: URL) -> Int32? {
+    func openParent(_ url: URL) -> Int32? {
         let components = url.deletingLastPathComponent().pathComponents.dropFirst()
         var descriptor = open("/", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard descriptor >= 0 else { return nil }
@@ -318,7 +361,7 @@ public struct SmartCleanup: Sendable {
         return descriptor
     }
 
-    private func parentStillAtPath(_ descriptor: Int32, _ expected: URL) -> Bool {
+    func parentStillAtPath(_ descriptor: Int32, _ expected: URL) -> Bool {
         var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
         guard fcntl(descriptor, F_GETPATH, &buffer) == 0 else { return false }
         return String(decoding: buffer.prefix(while: { $0 != 0 }).map { UInt8(bitPattern: $0) }, as: UTF8.self) == expected.path
@@ -328,7 +371,7 @@ public struct SmartCleanup: Sendable {
         left.tv_sec == right.tv_sec && left.tv_nsec == right.tv_nsec
     }
 
-    private func canonical(_ url: URL) -> URL {
+    func canonical(_ url: URL) -> URL {
         if url.path.hasPrefix(homeAlias + "/") {
             return URL(fileURLWithPath: home.path + url.path.dropFirst(homeAlias.count))
         }

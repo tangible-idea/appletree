@@ -64,8 +64,9 @@ const en: Copy = {
     intro: "Set the scope once. After that, press Smart cleanup and AppleTree shows each folder it checks and each file it removes as it goes.",
     checks: [
       { title: "Leaves what you're using alone.", body: "Caches of running apps, open files and recently changed files are skipped." },
-      { title: "Always protects important data.", body: "Documents, original downloads, keys, AI models, databases, Git repositories and folders you protect are never touched." },
+      { title: "Always protects important data.", body: "Documents, original downloads, keys, AI models, databases, Git repositories and folders you protect are never touched. Build folders inside projects are removed only if you turn that on." },
       { title: "Checks again right before deleting.", body: "If a file changed in the meantime, it stays. No administrator password is ever requested." },
+      { title: "Finds what deleted apps left behind.", body: "Lists the settings, caches and containers of apps no longer on your Mac, grouped by developer. Only what you pick moves to the Trash." },
       { title: "Keeps a record.", body: "See before-and-after size per category and the real change in free space. The history button beside Smart cleanup reopens your last 10 runs." },
     ],
     table: {
@@ -74,6 +75,7 @@ const en: Copy = {
         ["App caches", "~/Library/Caches", "unchanged for 7+ days"],
         ["Logs and crash reports", "~/Library/Logs", "older than 30 days"],
         ["Developer tool caches", "npm · pip · Yarn · Go", "unchanged for 7+ days"],
+        ["Project build outputs", "node_modules · build · .gradle · target", "project unchanged for 30+ days"],
       ],
       optional: "(optional)",
     },
@@ -136,8 +138,9 @@ const ko: Copy = {
     intro: "처음 한 번 범위를 정하면, 다음부터는 알아서 정리 버튼만 누르면 됩니다. 진행하는 동안 지금 어떤 폴더를 살피고 어떤 파일을 지우는지 화면에 보여줍니다.",
     checks: [
       { title: "쓰고 있는 건 건드리지 않습니다.", body: "실행 중인 앱의 캐시, 열려 있는 파일, 최근에 바뀐 파일은 건너뜁니다." },
-      { title: "중요한 데이터는 늘 보호합니다.", body: "문서, 다운로드 원본, 키, AI 모델, 데이터베이스, Git 저장소, 직접 지정한 보호 폴더는 대상에서 빠집니다." },
+      { title: "중요한 데이터는 늘 보호합니다.", body: "문서, 다운로드 원본, 키, AI 모델, 데이터베이스, Git 저장소, 직접 지정한 보호 폴더는 대상에서 빠집니다. 프로젝트 안의 빌드 폴더는 켜 두었을 때만 지웁니다." },
       { title: "지우기 직전에 한 번 더 확인합니다.", body: "파일이 그사이 바뀌었으면 지우지 않습니다. 관리자 권한도 요구하지 않습니다." },
+      { title: "삭제한 앱이 남긴 데이터도 찾습니다.", body: "더 이상 Mac에 없는 앱의 설정·캐시·컨테이너를 개발사별로 보여 줍니다. 고른 것만 휴지통으로 옮깁니다." },
       { title: "결과와 기록이 남습니다.", body: "범주별 정리 전후 용량과 실제 늘어난 여유 공간을 보여줍니다. 버튼 옆 기록 아이콘으로 최근 10번의 정리를 다시 볼 수 있습니다." },
     ],
     table: {
@@ -146,6 +149,7 @@ const ko: Copy = {
         ["앱 캐시", "~/Library/Caches", "7일 이상 미변경"],
         ["로그·오류 보고서", "~/Library/Logs", "30일 이상"],
         ["개발 도구 캐시", "npm · pip · Yarn · Go", "7일 이상 미변경"],
+        ["프로젝트 빌드 결과물", "node_modules · build · .gradle · target", "프로젝트 30일 이상 미변경"],
       ],
       optional: "(선택)",
     },
